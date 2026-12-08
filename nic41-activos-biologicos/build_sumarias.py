@@ -480,7 +480,7 @@ EX = [
 CODES = {e["code"]: e for e in EX}
 
 
-def build(path, docente):
+def build(path, docente, present=False):
     wb = Workbook()
     wsI = wb.active; wsI.title = "Sumaria_General"
     wsC = wb.create_sheet("Conceptos_Clave")
@@ -835,6 +835,38 @@ def build(path, docente):
         wsX.sheet_state = "hidden"
     for ws in (wsI, wsC, wsP):
         ws.sheet_properties.tabColor = VERDE
+    if present:
+        from openpyxl.formatting.formatting import ConditionalFormattingList
+        HID = AMAR
+        for e in EX:
+            ws = sheets[e["code"]]; p = pos[e["code"]]
+            ws.conditional_formatting = ConditionalFormattingList()
+            def hide(ref, color):
+                c = ws[ref]; fo = c.font
+                c.font = Font(name=FONT, bold=fo.bold, italic=fo.italic, size=fo.size, color=color)
+            for k, r in p["calc"].items():
+                hide(f"C{r}", HID); hide(f"D{r}", "FFFFFF")
+            for a in p["asi"]:
+                for r in a["slots"]:
+                    for col in "BCD":
+                        hide(f"{col}{r}", HID)
+                for col in "CDE":
+                    hide(f"{col}{a['tot']}", "FFFFFF")
+                hide(f"C{a['chk']}", "FFFFFF")
+            hide(f"B{p['fund']+1}", "FFFFFF")
+            for ref in ("H4", "H6"):
+                hide(ref, "FFFFFF")
+            ws["B3"] = ("MODO PRESENTACIÓN: las respuestas están escritas pero ocultas (letra del mismo color de la celda). "
+                        "Para mostrarlas: selecciona las celdas o la fila → Inicio → Color de fuente → Negro.")
+            ws["B3"].font = Font(name=FONT, bold=True, color=CEREZA, size=9)
+            ws.merge_cells("B3:E3")
+        for ws in wb.worksheets:
+            ws.protection.sheet = False
+        wsI.conditional_formatting = ConditionalFormattingList()
+        for r in range(9, 9 + len(EX) + 1):
+            for col in "FHJK":
+                c = wsI[f"{col}{r}"]; c.font = Font(name=FONT, size=9, color="FFFFFF")
+        wsX.sheet_state = "hidden"
     wb.active = 0
     wb.save(path)
 
@@ -843,4 +875,5 @@ if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."
     build(f"{out}/NIC16_NIC41_Sumarias_Contables_ALUMNO.xlsx", docente=False)
     build(f"{out}/NIC16_NIC41_Sumarias_Contables_DOCENTE.xlsx", docente=True)
+    build(f"{out}/NIC16_NIC41_Sumarias_DOCENTE_PRESENTACION.xlsx", docente=True, present=True)
     print("ok")
